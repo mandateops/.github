@@ -8,7 +8,7 @@ MandateOps tests financial backends under controlled failures and records the ev
 
 | Product | Status | What it does |
 | --- | --- | --- |
-| [Financial Testing](https://getmandateops.com/products/financial-testing) | Available now | Tests payouts, transfers and withdrawals; payments in; refunds; recurring charges; disputes and chargebacks and payment cancellations where the provider format supports them, under controlled failures. Recurring-charge coverage is limited to saved-card charges made without the customer present; subscription and invoice logic is out of scope. |
+| [Financial Testing](https://getmandateops.com/products/financial-testing) | Available now | Tests payouts, transfers and withdrawals; payments in; refunds; recurring charges; disputes and chargebacks and payment cancellations where the provider format supports them, under controlled failures. |
 | [Repeatable Runs](https://getmandateops.com/#products) | Coming soon · In qualification | Repeatable runs for timing-dependent failures. It is not available for production use. |
 
 Financial Testing supports these provider formats today, each matched to the provider's own test API: Adyen, Stitch Express, Stripe and Wise. More formats are added only once they match the provider 1:1.
