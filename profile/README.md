@@ -1,41 +1,81 @@
 # MandateOps
 
-**When systems fail, money must still add up.**
+**Find financial bugs before production.**
 
-MandateOps Audit is a pre-release test for payout backends. It runs your own backend against a test provider, injects the failures that cause double or lost payouts, and checks that every payout still adds up. No real money moves.
+MandateOps tests financial backends under controlled failures and records the evidence. It covers the money flows your backend owns—not only payouts—and helps you check whether money and records still agree when provider replies are lost, delayed or repeated. Tests are written in TypeScript; the backend under test can be written in any language because MandateOps runs it in a container.
+
+## Products
+
+| Product | Status | What it does |
+| --- | --- | --- |
+| [Financial Testing](https://getmandateops.com/products/financial-testing) | Available now | Tests payouts, transfers and withdrawals; payments in; refunds; recurring charges; disputes and chargebacks; and provider-recorded payment cancellations where the provider format supports them, under controlled failures. Recurring-charge coverage is limited to saved-card charges made without the customer present; subscription and invoice logic is out of scope. |
+| [Repeatable Runs](https://getmandateops.com/#products) | Coming soon · In qualification | Repeatable runs for timing-dependent failures. It is not available for production use. |
+
+Financial Testing supports these provider formats today: Adyen, Airwallex, Bridge, Checkout.com, Circle Mint, Dwolla, Fireblocks, Flutterwave, Modern Treasury, Mollie Payouts, PayPal, Paystack, Peach Payments, RazorpayX, Revolut Business, Stitch, Stitch Express, Stripe and Wise. Coverage depends on the provider format and money flow; use `npx mandateops formats` to inspect the formats shipped in your installed CLI.
 
 ## How it fits together
 
-| Piece               | What it is                                                                                                                                                    | Where                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `@mandateops/audit` | The TypeScript test library. A test declares the payout it expects, injects a provider failure, calls your service and gets back a record of what money left. | [npm](https://www.npmjs.com/package/@mandateops/audit)                                                        |
-| `@mandateops/cli`   | The `mandateops` CLI. It runs your service and the test provider in containers, applies the faults, captures every provider effect and decides the result.    | npm                                                                                                           |
-| Hosted runs         | The same tests on MandateOps servers, with run history in your workspace.                                                                                     | [app.getmandateops.com](https://app.getmandateops.com)                                                        |
-| Playground          | Payout bugs replayed step by step: where the money and the records stop agreeing, and how to fix it. Hand-written, with no engine code.                       | [play.getmandateops.com](https://play.getmandateops.com) ([source](https://github.com/mandateops/playground)) |
-
-## What a test covers
-
-- A provider commits a payout but its reply is lost, and your backend retries.
-- Payouts race for the same shared balance.
-- Your service crashes after the provider has moved the money.
-- Duplicate or late provider notifications.
-
-Each run produces a record of the amounts and calls involved. `mandateops recheck` re-derives the verdict from that record, so anyone holding it can check the result without trusting us. It does not rerun your backend.
+| Piece | What it is | Where |
+| --- | --- | --- |
+| `@mandateops/audit` | TypeScript test library for declaring expected money effects, injecting provider faults and checking the resulting record. | [npm](https://www.npmjs.com/package/@mandateops/audit) |
+| `@mandateops/cli` | The `mandateops` CLI. It runs the backend and test provider in containers, applies faults and captures the evidence. | [npm](https://www.npmjs.com/package/@mandateops/cli) |
+| Hosted runs | The same audit workflow on MandateOps servers, with run history in your workspace. | [getmandateops.com](https://getmandateops.com) |
+| Playground | Interactive browser walkthroughs, no setup required. | [play.getmandateops.com](https://play.getmandateops.com/) |
 
 ## Get started
 
+Install the SDK and CLI together:
+
 ```bash
 npm install --save-dev @mandateops/audit @mandateops/cli
-npx mandateops version
 ```
 
-Then follow the [getting started guide](https://getmandateops.com/getting-started.md).
+A minimal test excerpt uses the exact APIs generated by `mandateops init` (`config`, `order` and `submit` are defined in the generated files):
 
-## Open and closed
+```ts
+const result = await auditRun(config, async ({ app, faults, provider }) => {
+  const { payment: reference, amount: amountMinor, ...scope } = order;
+  const authorised = await provider.expectPayment({ ...scope, action: "payout", reference, amountMinor, outcome: "exactly_one_effect" });
+  await authorised.bindProviderPayment(reference);
+  await faults.loseResponseAfterCommit({ payment: authorised, mode: "cut_connection" });
+  await submit(app);
+  await faults.release();
+  await submit(app);
+});
+expect(result.ci_passed).toBe(true);
+```
 
-The `@mandateops/audit` package is Apache-2.0 licensed. The [playground](https://github.com/mandateops/playground) is MIT licensed. The `mandateops` CLI and the hosted platform are proprietary.
+Use the reusable GitHub Actions workflow in CI:
+
+```yaml
+jobs:
+  mandateops:
+    uses: mandateops/audit-action/.github/workflows/audit.yml@v1
+    secrets:
+      api-key: ${{ secrets.MANDATEOPS_API_KEY }}
+```
+
+See the [getting started guide](https://getmandateops.com/getting-started.md) for the full configuration, Compose requirements, provider formats and exit codes. No real money moves: use test credentials and test data only.
+
+## Scope and evidence
+
+MandateOps runs the backend in an isolated container stack, injects controlled provider failures and captures backend records alongside provider effects. A saved run can be rechecked with `mandateops recheck`; that derives the verdict from the record and does not rerun the backend. Results are bounded by the test, runner, dependency versions and evidence captured.
+
+## Open-source examples
+
+These public repositories are example backends with injected faults, not audited-client claims:
+
+| Project | Language | Example flows |
+| --- | --- | --- |
+| [cashout-rust](https://github.com/mandateops/cashout-rust) | Rust | Withdrawals and payouts |
+| [shiftpay-go](https://github.com/mandateops/shiftpay-go) | Go | Payouts |
+| [storefront-ts](https://github.com/mandateops/storefront-ts) | TypeScript | Payments in and refunds |
+| [audit-action](https://github.com/mandateops/audit-action) | GitHub Actions | Reusable CI workflow |
+
+`audit-action` is Apache-2.0 licensed. The example backends are labelled examples; check each repository for its current licence. The CLI and hosted platform are proprietary.
 
 ## Contact
 
-- Questions: hello@getmandateops.com
-- Security: see [SECURITY.md](../SECURITY.md) and [getmandateops.com/security](https://getmandateops.com/security)
+[getmandateops.com](https://getmandateops.com) · hello@getmandateops.com
+
+Security: [getmandateops.com/security](https://getmandateops.com/security)
