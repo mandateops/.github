@@ -26,12 +26,21 @@ Financial Testing supports these provider formats today: Adyen, Stitch Express, 
 
 Install the SDK and CLI together with your package manager:
 
+Bun:
+
 ```bash
-# Bun
 bun add -d @mandateops/audit @mandateops/cli
-# npm
+```
+
+npm:
+
+```bash
 npm install --save-dev @mandateops/audit @mandateops/cli
-# pnpm
+```
+
+pnpm:
+
+```bash
 pnpm add -D @mandateops/audit @mandateops/cli
 ```
 
